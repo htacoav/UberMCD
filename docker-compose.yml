@@ -1,0 +1,13 @@
+# Imagen oficial de Mage: ya trae pandas y google-cloud-bigquery.
+# No hace falta Dockerfile propio (YAGNI).
+services:
+  mage:
+    image: mageai/mageai:latest
+    command: mage start uber_project
+    ports:
+      - "6789:6789"
+    volumes:
+      - .:/home/src          # monta el proyecto dentro del contenedor
+    environment:
+      USER_CODE_PATH: /home/src/uber_project
+    restart: on-failure

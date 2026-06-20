@@ -1,0 +1,16 @@
+# Datos y base local
+data/*.csv
+*.db
+*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Mage (crea su propio proyecto al arrancar)
+uber_project/
+.mage_data/
+mage_data/
