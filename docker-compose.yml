@@ -1,5 +1,5 @@
-# Imagen oficial de Mage: ya trae pandas y google-cloud-bigquery.
-# No hace falta Dockerfile propio (YAGNI).
+# `docker compose up` -> levanta Mage en http://localhost:6789
+# Mage orquesta el pipeline: CSV -> star schema -> BigQuery.
 services:
   mage:
     image: mageai/mageai:latest
@@ -7,7 +7,8 @@ services:
     ports:
       - "6789:6789"
     volumes:
-      - .:/home/src          # monta el proyecto dentro del contenedor
+      - .:/home/src          # monta el proyecto y la llave gcp-key.json
     environment:
       USER_CODE_PATH: /home/src/uber_project
+      REQUIRE_USER_AUTHENTICATION: "0"
     restart: on-failure

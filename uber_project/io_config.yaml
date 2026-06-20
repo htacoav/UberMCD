@@ -1,0 +1,17 @@
+version: 0.1.1
+default:
+  # === Google Cloud (BigQuery) ===
+  # Pon tu llave de cuenta de servicio (.json) en la raíz del proyecto y deja
+  # esta ruta. Gracias al volumen de Docker, /home/src es esta carpeta.
+  GOOGLE_SERVICE_ACC_KEY_FILEPATH: "/home/src/gcp-key.json"
+  GOOGLE_LOCATION: US
+
+  # Alternativa: en vez del filepath, pega el JSON inline aquí abajo y borra la
+  # línea de arriba.
+  # GOOGLE_SERVICE_ACC_KEY:
+  #   type: service_account
+  #   project_id: tu-project-id
+  #   private_key_id: "..."
+  #   private_key: "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+  #   client_email: "...@tu-project.iam.gserviceaccount.com"
+  #   token_uri: "https://oauth2.googleapis.com/token"

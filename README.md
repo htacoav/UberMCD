@@ -1,69 +1,97 @@
-# Uber Data Analytics — Data Engineering Project (100% gratis, local)
+# Uber Data Analytics — End-to-End Data Engineering Project
 
-Pipeline del dataset de viajes Uber (NYC TLC), **sin gastar dinero**: corre
-todo en tu máquina con Docker. **Mage** orquesta y **SQLite** (incluido en
-Python) hace de almacén. Sin Google Cloud, sin tarjeta de crédito.
+Pipeline del dataset de viajes Uber (NYC TLC), con la arquitectura **original**
+del proyecto: **Mage** orquesta, **Google Cloud Storage + BigQuery** almacenan,
+**Looker Studio** visualiza.
 
 ```
-CSV → Mage en Docker (loader → transformer → exporter) → SQLite (uber.db)
+CSV (Uber TLC) → Mage (loader → transformer → exporter) → BigQuery → Looker Studio
+   (Mage corre en Docker en tu máquina; BigQuery vive en Google Cloud)
 ```
 
-## Principios de diseño (lee esto antes de añadir nada)
+## Modelo de datos (Star Schema)
 
-1. ¿Esto necesita existir? → no: bórralo (YAGNI)
-2. ¿Lo hace la stdlib? → úsala   ← por eso usamos **SQLite**, no BigQuery
-3. ¿Función nativa de la plataforma? → úsala
-4. ¿Dependencia ya instalada? → úsala
-5. ¿Una línea? → una línea
-6. Solo entonces: lo mínimo que funciona
+`fact_table` (métricas: tarifas, propinas, totales) + 7 dimensiones:
+`datetime_dim`, `passenger_count_dim`, `trip_distance_dim`, `rate_code_dim`,
+`pickup_location_dim`, `dropoff_location_dim`, `payment_type_dim`.
 
-## Archivos
+## Estructura
 
 ```
 UberMCD/
-├── docker-compose.yml                    # arranca Mage (imagen oficial)
-├── mage_blocks/
-│   ├── data_loaders/load_uber_data.py    # 1. lee el CSV (pd.read_csv)
-│   ├── transformers/transform_uber_data.py # 2. arma el star schema
-│   └── data_exporters/export_to_sqlite.py  # 3. guarda en uber.db (stdlib)
-├── sql/analytics_query.sql               # JOIN final -> tbl_analytics
+├── docker-compose.yml                 # levanta Mage
+├── uber_project/                      # proyecto de Mage (lo lee la UI)
+│   ├── data_loaders/load_uber_data.py
+│   ├── transformers/transform_uber_data.py
+│   ├── data_exporters/export_to_bigquery.py
+│   ├── pipelines/uber_pipeline/       # el pipeline ya armado
+│   └── io_config.yaml                 # aquí van tus credenciales GCP
+├── sql/analytics_query.sql            # JOIN final -> tbl_analytics (BigQuery)
 └── requirements.txt
 ```
 
-## Pasos
+---
 
-**1. Arranca Mage con Docker** — no instalas nada de Python:
+# Pasos
+
+## 1. Google Cloud
+1. Crea un proyecto en https://console.cloud.google.com (anota su **Project ID**).
+2. Habilita las APIs: **BigQuery** y **Cloud Storage**.
+
+## 2. Cuenta de servicio (credenciales)
+1. `IAM & Admin → Service Accounts → Create service account`.
+2. Roles: **BigQuery Admin** + **Storage Admin**.
+3. Crea una **llave JSON**, descárgala y **renómbrala `gcp-key.json`**.
+4. Cópiala a la raíz de este proyecto (junto a `docker-compose.yml`).
+   Ya está protegida por `.gitignore` — nunca se sube a Git.
+
+## 3. (Opcional) Subir el CSV a Cloud Storage
+- `Cloud Storage → Create bucket` y sube `uber_data.csv`.
+- Luego, en `data_loaders/load_uber_data.py`, cambia la `url` por la de tu
+  bucket. Si lo saltas, el loader usa el CSV público del repo de Darshil.
+
+## 4. Crear el dataset en BigQuery
+- En **BigQuery** crea un dataset llamado `uber_data_engineering`, región **US**.
+- Debe coincidir con `DATASET` en `export_to_bigquery.py`.
+
+## 5. Configurar el proyecto en el código
+- En `uber_project/data_exporters/export_to_bigquery.py`, pon tu
+  `PROJECT_ID = 'tu-project-id'`.
+- En `uber_project/io_config.yaml`, deja
+  `GOOGLE_SERVICE_ACC_KEY_FILEPATH: "/home/src/gcp-key.json"` (ya está así).
+
+## 6. Levantar Mage y correr el pipeline
 ```bash
 cd /Users/hiroshitaco/Labs_MCD/UberMCD
-docker compose up               # abre http://localhost:6789
+docker compose up                 # abre http://localhost:6789
 ```
-La primera vez Mage crea la carpeta `uber_project/`. Copia los 3 archivos de
-`mage_blocks/` dentro de `uber_project/` (en sus carpetas) o pégalos desde la UI.
+- En la UI abre el pipeline **`uber_pipeline`**: verás los 3 bloques conectados
+  (loader → transformer → exporter).
+- Pulsa **Run pipeline** (o ejecuta cada bloque de arriba a abajo).
+- Al terminar, en BigQuery aparecen **8 tablas** (7 dimensiones + fact_table).
 
-**2. Construye el pipeline** — en la UI crea un pipeline batch con 3 bloques
-encadenados: loader → transformer → exporter. Ejecútalos de arriba a abajo.
-Al terminar tendrás un archivo `uber.db` con 8 tablas (7 dimensiones + hechos).
+## 7. Crear la tabla analítica final
+- En el editor SQL de BigQuery abre `sql/analytics_query.sql`, reemplaza
+  `your-project-id` por tu ID y ejecútalo → crea `tbl_analytics`.
 
-**3. Crea la tabla final** — desde tu terminal:
-```bash
-sqlite3 uber.db < sql/analytics_query.sql
-```
-Esto crea `tbl_analytics`, todo unido y listo para consultar/graficar.
+## 8. Visualizar en Looker Studio
+- https://lookerstudio.google.com → `Create → Report` → conector **BigQuery** →
+  `tbl_analytics`. Arma gráficos (ingreso total, viajes por hora, mapa con
+  lat/long, ingreso por tipo de pago).
 
-**4. Explora / visualiza (gratis)** — varias opciones, elige una:
-```bash
-# Consulta rápida en terminal (sqlite3 ya viene en macOS)
-sqlite3 uber.db "SELECT payment_type_name, ROUND(SUM(total_amount),2) AS ingreso
-                 FROM tbl_analytics GROUP BY payment_type_name ORDER BY ingreso DESC;"
+## 9. Limpieza (evita cobros)
+- Borra el dataset de BigQuery y el bucket cuando termines.
+- `docker compose down` para apagar Mage.
 
-# Exportar a CSV para abrir en Excel / Google Sheets / Looker Studio (file upload, gratis)
-sqlite3 -header -csv uber.db "SELECT * FROM tbl_analytics;" > tbl_analytics.csv
-```
+---
 
-**5. Apagar** — `Ctrl+C` y luego `docker compose down`. Cero costo, todo queda
-en tu disco (`uber.db`, ya ignorado por Git).
+## Costos
+Mage corre local (gratis). BigQuery tiene **free tier**: 10 GB de
+almacenamiento y 1 TB de consultas al mes gratis. Este dataset (~100k filas,
+pocos MB) está muy por debajo, así que en la práctica no genera cobro —
+Google solo pide registrar una tarjeta para activar la cuenta.
 
-## Nota
-Usa el CSV clásico de Darshil (URL en el data loader): trae
-`pickup_latitude`/`pickup_longitude`. Los CSV nuevos del TLC usan `PULocationID`
-y romperían el transformer.
+## Nota sobre el dataset
+El CSV por defecto (repo de Darshil) trae `pickup_latitude`/`pickup_longitude`.
+Los CSV nuevos del NYC TLC usan `PULocationID`/`DOLocationID` y romperían el
+transformer; usa el CSV de este proyecto.

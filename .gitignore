@@ -1,7 +1,9 @@
-# Datos y base local
+# Credenciales de Google Cloud — NUNCA subir a Git
+*.json
+gcp-key.json
+
+# Datos
 data/*.csv
-*.db
-*.csv
 
 # Python
 __pycache__/
@@ -10,7 +12,8 @@ __pycache__/
 venv/
 env/
 
-# Mage (crea su propio proyecto al arrancar)
-uber_project/
-.mage_data/
+# Mage runtime
 mage_data/
+.mage_data/
+uber_project/__pycache__/
+uber_project/**/__pycache__/

@@ -1,2 +1,4 @@
 mage-ai
 pandas
+google-cloud-bigquery
+db-dtypes
